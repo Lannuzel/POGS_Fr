@@ -8,6 +8,43 @@ Ce depot est un fork/adaptation locale de [CCI-MIT/POGS](https://github.com/CCI-
 
 Le depot racine contient donc plus que l'application Java `POGS/` seule. La source applicative reste dans `POGS/`, mais l'exploitation locale se fait depuis la racine avec les scripts `start-pogs.sh`, `start-etherpad.sh`, `start-scoring.sh` et `script.sh`.
 
+## Depots lies : la chaine de l'etude
+
+POGS_Fr est l'un des trois depots de l'etude d'intelligence collective en collaboration BIM. Il fournit la mesure d'intelligence collective de chaque triade ; les deux autres fournissent la tache BIM et l'analyse.
+
+| Depot | Role | Lien avec POGS_Fr |
+| --- | --- | --- |
+| **POGS_Fr** (ce depot) | Batterie de taches d'intelligence collective, passee en navigateur | produit les scores par tache et les journaux de session |
+| [BIM_Project_VR](https://github.com/Lannuzel/BIM_Project_VR) | Application de realite virtuelle multi-utilisateur, trois scenarios BIM | meme triade, meme identifiant de groupe ; aucune communication logicielle entre les deux |
+| [TRACE](https://github.com/Lannuzel/TRACE---Traceable-Reproducible-Analysis-of-Collective-Emergent-States) | Pipeline d'analyse | lit les exports de POGS_Fr et les enregistrements de BIM_Project_VR, calcule les scores et le rapport |
+
+```text
+POGS_Fr  --exports de session-->  TRACE/scripts/ingest_pogs.py  -->  data/data_TCI/bimNNN/
+                                      |-- analyse_TCI/TCI.py                              c-factor, RME
+                                      `-- analyse_TCI/compute_team_indicators_rields.py   indicateurs de Riedl
+BIM_Project_VR  --fichiers des casques-->  TRACE/scripts/ingest_bim_vr.py  -->  indices non verbaux, score de performance BIM
+```
+
+### Ce que TRACE attend d'une session POGS
+
+Apres une session, exporter depuis l'administration de POGS les donnees de la session, puis les ranger avec TRACE :
+
+```bash
+python scripts/ingest_pogs.py --source <dossier_des_exports> --dest <data> --group bimNNN
+```
+
+| Export POGS | Contenu | Utilise par TRACE pour |
+| --- | --- | --- |
+| `TaskScore_*` | une ligne par tache terminee : `StudyPrefix`, `SessionId`, `TaskName`, `SoloTask`, `TotalScore` (en-tete sur la 2e ligne, separateur `;`) | c-factor : premiere composante principale des `TotalScore` des taches d'equipe (`SoloTask = false`) ; RME (moyenne, maximum et minimum du groupe) sur les lignes de la tache « Reading the Mind in the Eyes » |
+| `Event_Log_Session_*` | journal horodate (`EventLog*.csv`) : `TASK_ATTRIBUTE`, `COMMUNICATION_MESSAGE`, auteur | effort de tache et de communication par membre (Riedl) |
+| `TaskSnapshot_*` | etat final de chaque tache, avec le dernier auteur de chaque element | contribution et competence par membre (Riedl) |
+
+L'identifiant `bimNNN` donne a `--group` est la cle de jointure avec les enregistrements VR de la meme triade (`ingest_bim_vr.py --group bimNNN` cote TRACE). Le plus simple est de donner cet identifiant comme suffixe de session dans POGS, mais c'est le nom du dossier d'ingestion qui fait foi.
+
+### Gestion des scores
+
+POGS calcule le score de chaque tache (`CompletedTaskScore.totalScore`, regles decrites plus bas dans « Scoring des taches ») ; TRACE ne les recalcule pas, il les agrege en c-factor. Toute modification d'une regle de scoring dans ce depot change donc le c-factor des sessions passees apres la modification : la dater dans l'historique git et relancer `TCI.py` sur l'ensemble des sessions, sans melanger des sessions scorees avec deux regles differentes. Le score de performance de la tache BIM (`Score_perf_tsk`) est, lui, calcule entierement par TRACE a partir des bilans de BIM_Project_VR. La vue d'ensemble des scores des trois depots est dans [TRACE/docs/ECOSYSTEME.md](https://github.com/Lannuzel/TRACE---Traceable-Reproducible-Analysis-of-Collective-Emergent-States/blob/main/docs/ECOSYSTEME.md).
+
 ## Contenu du depot
 
 - `POGS/` : application principale Spring Boot
